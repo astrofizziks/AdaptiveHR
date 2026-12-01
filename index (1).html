@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f1c2b">
+<title>AdaptiveHR</title>
+<style>
+:root{--ink:#0f1c2b;--panel:#1a2b3f;--line:#31475f;--paper:#f3f7f8;--soft:#a9bbcc;--run:#ffc53d;--walk:#62bdf6;--alert:#ff6b6b;
+--num:"Avenir Next Condensed","Roboto Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--ink);color:var(--paper);font:17px/1.4 "Avenir Next",-apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{min-height:100vh;min-height:100dvh;touch-action:manipulation}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:2px solid var(--line);background:transparent;border-radius:14px;padding:14px 16px;font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--paper);outline-offset:2px}
+.screen{display:none;max-width:560px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom))}
+.screen.on{display:block}
+h1{font-size:26px;line-height:1.15;margin-bottom:16px}
+h2{font-size:19px;margin:24px 0 8px}
+.strap{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel);border-radius:18px;padding:14px 16px}
+.strap b{font:700 46px/1 var(--num);font-variant-numeric:tabular-nums}
+.strap span{color:var(--soft);font-size:15px;display:block}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+label{display:block;font-size:15px;color:var(--soft)}
+input[type=number]{display:block;width:100%;margin-top:4px;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:10px 12px;font:700 30px var(--num)}
+label.up input{border-color:var(--run)} label.low input{border-color:var(--walk)}
+.seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:stretch}
+.seg button[aria-pressed=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+.seg input[type=number]{margin:0;height:100%;font-size:24px;text-align:center}
+.check{display:flex;gap:10px;align-items:center;margin-top:14px;color:var(--paper)}
+.check input{width:24px;height:24px}
+details{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:600;padding:4px 0}
+.primary{display:block;width:100%;margin-top:18px;background:var(--paper);color:var(--ink);border-color:var(--paper);font-size:21px;padding:18px}
+.quiet{display:block;width:100%;margin-top:10px}
+.msg{min-height:24px;margin-top:10px;color:var(--run);font-size:15px}
+.note{color:var(--soft);font-size:15px;margin-top:8px}
+
+/* session: the whole screen takes the colour of what to do now */
+#live{max-width:none;height:100vh;height:100dvh;color:var(--ink);background:var(--walk);padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+#live.on{display:grid;grid-template-columns:minmax(0,1fr) 100px;grid-template-rows:auto auto 1fr auto auto;column-gap:14px;row-gap:6px}
+#live.run{background:var(--run)} #live.lost{background:var(--alert)}
+.top{grid-column:1/-1;display:flex;justify-content:space-between;align-items:baseline;font:700 30px var(--num);font-variant-numeric:tabular-nums}
+.top small{font:600 16px "Avenir Next",sans-serif}
+#cue{grid-column:1/-1;font:800 clamp(72px,min(27vw,17vh),170px)/.95 var(--num)}
+.mid{grid-column:1;align-self:center;min-width:0}
+#hr{font:800 clamp(110px,min(36vw,28vh),240px)/.9 var(--num);font-variant-numeric:tabular-nums}
+#next{font-size:20px;font-weight:600;margin-top:10px}
+#phaseT{font:700 26px var(--num);margin-top:4px}
+.rail{grid-column:2;grid-row:3;position:relative;background:rgba(15,28,43,.16);border-radius:32px;min-height:140px;margin:6px 0 6px 44px}
+.tick{position:absolute;left:0;right:0;border-top:4px solid var(--ink)}
+.tick i{position:absolute;right:62px;top:-13px;font:700 20px var(--num);font-style:normal}
+#dot{position:absolute;left:6px;width:44px;height:44px;margin-bottom:-22px;border-radius:50%;background:var(--ink);transition:bottom .6s linear}
+#hint{grid-column:1/-1;min-height:48px;font-weight:600}
+.controls{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.controls button{border-color:var(--ink);padding:18px;font-size:20px}
+.controls button.armed{background:var(--ink);color:var(--paper)}
+@media (orientation:landscape) and (max-height:520px){
+ #live.on{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 100px;grid-template-rows:auto minmax(0,1fr) auto auto;padding-top:8px;padding-bottom:10px;row-gap:2px}
+ #hint{min-height:22px;font-size:14px} .controls button{padding:9px;font-size:17px} #next{margin-top:2px;font-size:16px} #phaseT{font-size:20px;margin-top:0}
+ #cue{grid-column:1;grid-row:2;align-self:center;font-size:min(14vw,32vh)}
+ .mid{grid-column:2;grid-row:2} #hr{font-size:min(19vw,34vh)} .rail{grid-column:3;grid-row:2;min-height:0}
+}
+table{width:100%;border-collapse:collapse;margin-top:6px}
+td,th{text-align:left;padding:9px 4px;border-bottom:1px solid var(--line);vertical-align:top}
+td:last-child{text-align:right;font:700 22px var(--num);white-space:nowrap}
+.rounds td,.rounds td:last-child,.rounds th{font:600 18px var(--num);text-align:right;padding:8px 4px}
+.rounds td.foot{text-align:left;font-size:15px;color:var(--soft)}
+textarea{width:100%;height:160px;margin-top:10px;background:var(--panel);color:var(--paper);border:0;border-radius:10px;padding:10px;font-size:13px}
+@media (prefers-reduced-motion:reduce){#dot{transition:none}}
+</style>
+</head>
+<body>
+
+<main id="setup" class="screen on">
+  <h1>AdaptiveHR <small style="font-size:13px;font-weight:400;opacity:.6">v1.2</small></h1>
+  <div class="strap">
+    <div><b id="setHr">--</b><span id="strapState">Strap not connected</span></div>
+    <button id="connect">Connect strap</button>
+  </div>
+
+  <div class="pair">
+    <label class="up">Run until (bpm)<input id="upper" type="number" inputmode="numeric" min="80" max="200"></label>
+    <label class="low">Walk until (bpm)<input id="lower" type="number" inputmode="numeric" min="60" max="180"></label>
+  </div>
+
+  <h2>Total minutes</h2>
+  <p class="note" style="margin:-4px 0 8px">Tap 30 or 40, or type another number in the third box.</p>
+  <div class="seg">
+    <button type="button" data-min="30">30</button>
+    <button type="button" data-min="40">40</button>
+    <input id="total" type="number" inputmode="numeric" min="5" max="90" aria-label="Total minutes">
+  </div>
+
+  <div class="pair">
+    <label>Run speed (mph)<input id="runSpeed" type="number" inputmode="decimal" step="0.1" placeholder="--"></label>
+    <label>Walk speed (mph)<input id="walkSpeed" type="number" inputmode="decimal" step="0.1" placeholder="--"></label>
+  </div>
+
+  <details>
+    <summary>Timing and sound</summary>
+    <div class="pair">
+      <label>Warm-up walk (min)<input id="warm" type="number" inputmode="decimal" min="1" max="20"></label>
+      <label>Shortest walk (sec)<input id="minWalk" type="number" inputmode="numeric" min="30" max="300"></label>
+      <label>Longest run (sec)<input id="maxRun" type="number" inputmode="numeric" min="30" max="600"></label>
+    </div>
+    <label class="check"><input id="sound" type="checkbox"> Beeps</label>
+    <label class="check"><input id="voice" type="checkbox"> Spoken "run" and "walk"</label>
+    <label class="check"><input id="overSilent" type="checkbox" checked> Play cues in Silent mode</label>
+    <button type="button" id="testSound" class="quiet">Play the cues</button>
+  </details>
+
+  <button id="start" class="primary">Start session</button>
+  <button id="practice" class="quiet">Practice without strap (8x speed)</button>
+  <p class="msg" id="setupMsg" role="status"></p>
+  <button id="showLast" class="quiet" hidden>Show last session</button>
+</main>
+
+<main id="live" class="screen">
+  <div class="top"><span><span id="left">0:00</span> <small>left</small></span><span><small id="roundLabel">Warm-up</small></span></div>
+  <div id="cue" aria-live="assertive">WALK</div>
+  <div class="mid">
+    <div id="hr">--</div>
+    <p id="next"></p>
+    <p id="phaseT"></p>
+  </div>
+  <div class="rail" aria-hidden="true">
+    <div class="tick" id="tickUp"><i></i></div>
+    <div class="tick" id="tickLow"><i></i></div>
+    <div id="dot"></div>
+  </div>
+  <p id="hint" role="status"></p>
+  <div class="controls"><button id="pause">Pause</button><button id="end">End</button></div>
+</main>
+
+<main id="summary" class="screen">
+  <h1 id="sumTitle">Session complete</h1>
+  <p class="note" id="sumSub"></p>
+  <table id="sumTable"></table>
+  <h2>Each round</h2>
+  <table class="rounds" id="roundTable"></table>
+  <button id="copy" class="primary">Copy results</button>
+  <textarea id="copyBox" hidden readonly aria-label="Results text"></textarea>
+  <button id="again" class="quiet">Back to settings</button>
+  <p class="msg" id="sumMsg" role="status"></p>
+</main>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+const HOLD = 3;          // seconds a threshold must hold before switching
+const STALE_MS = 5000;   // no reading for this long = signal lost
+const NO_NEW_RUN = 60;   // no new run in the final seconds
+const FIELDS = ["upper","lower","total","runSpeed","walkSpeed","warm","minWalk","maxRun"];
+const DEFAULTS = {upper:"",lower:"",total:30,runSpeed:"",walkSpeed:"",warm:5,minWalk:90,maxRun:180,sound:true,voice:true};
+
+let hr = null, lastBeat = 0, device = null, s = null, timer = null, wake = null, audio = null, practiceHr = 90;
+
+/* ---------- settings ---------- */
+const saved = Object.assign({}, DEFAULTS, store.get("hri.settings", {}));
+FIELDS.forEach(f => $(f).value = saved[f]);
+$("sound").checked = saved.sound; $("voice").checked = saved.voice;
+$("overSilent").checked = saved.overSilent !== false;
+function readSettings(){
+  const c = {};
+  FIELDS.forEach(f => c[f] = $(f).value === "" ? null : Number($(f).value));
+  c.sound = $("sound").checked; c.voice = $("voice").checked; c.overSilent = $("overSilent").checked;
+  return c;
+}
+function problem(c){
+  if (c.upper === null || c.lower === null) return "Enter both heart rates to start.";
+  if (c.upper < 80 || c.upper > 200 || c.lower < 60) return "Check the heart rates. Use 60 to 200 bpm.";
+  if (c.upper - c.lower < 8) return "\"Run until\" must be at least 8 bpm above \"Walk until\".";
+  if (!(c.total >= 5 && c.total <= 90)) return "Total time must be 5 to 90 minutes.";
+  if (!(c.warm >= 1) || c.warm >= c.total) return "Warm-up must be at least 1 minute and shorter than the session.";
+  if (!(c.minWalk >= 30) || !(c.maxRun >= 30)) return "Walk and run limits must be at least 30 seconds.";
+  return "";
+}
+function refreshSetup(){
+  const c = readSettings();
+  store.set("hri.settings", Object.fromEntries(Object.entries(c).map(([k,v]) => [k, v ?? ""])));
+  document.querySelectorAll("[data-min]").forEach(b => b.setAttribute("aria-pressed", Number(b.dataset.min) === c.total));
+  const p = problem(c), ok = fresh();
+  $("practice").disabled = !!p;
+  $("start").disabled = !!p || !ok;
+  $("setupMsg").textContent = p || (ok ? "" : "Connect the strap to start.");
+  $("showLast").hidden = !store.get("hri.history", []).length;
+}
+$("setup").addEventListener("input", refreshSetup);
+document.querySelectorAll("[data-min]").forEach(b => b.onclick = () => { $("total").value = b.dataset.min; refreshSetup(); });
+
+/* ---------- strap ---------- */
+const fresh = () => hr !== null && Date.now() - lastBeat < STALE_MS;
+function onReading(e){
+  const v = e.target.value, flags = v.getUint8(0);
+  const bpm = flags & 1 ? v.getUint16(1, true) : v.getUint8(1);
+  if (bpm < 30 || bpm > 240 || (s && s.practice)) return;
+  const first = !fresh();
+  hr = bpm; lastBeat = Date.now();
+  $("setHr").textContent = bpm; $("strapState").textContent = "Strap connected";
+  if (first && !s) refreshSetup();
+}
+async function subscribe(){
+  const server = await device.gatt.connect();
+  const service = await server.getPrimaryService("heart_rate");
+  const ch = await service.getCharacteristic("heart_rate_measurement");
+  ch.removeEventListener("characteristicvaluechanged", onReading);
+  ch.addEventListener("characteristicvaluechanged", onReading);
+  await ch.startNotifications();
+}
+let reconnecting = false;
+async function reconnect(){
+  if (reconnecting) return;
+  reconnecting = true;
+  $("strapState").textContent = "Reconnecting to strap";
+  while (device && !device.gatt.connected){
+    try { await subscribe(); } catch { await new Promise(r => setTimeout(r, 2000)); }
+  }
+  reconnecting = false;
+}
+$("connect").onclick = async () => {
+  unlockAudio();
+  if (!navigator.bluetooth){ $("setupMsg").textContent = "This browser has no Bluetooth. Open this page in Bluefy."; return; }
+  try {
+    $("strapState").textContent = "Choose your Polar H10";
+    device = await navigator.bluetooth.requestDevice({filters:[{services:["heart_rate"]}]});
+    device.addEventListener("gattserverdisconnected", reconnect);
+    await subscribe();
+    $("strapState").textContent = "Connected, waiting for a reading";
+  } catch (err) {
+    $("strapState").textContent = "Strap not connected";
+    $("setupMsg").textContent = "Could not connect. Wet the strap, close other heart rate apps, and try again.";
+  }
+};
+
+/* ---------- cues ---------- */
+let speechPrimed = false;
+function unlockAudio(){
+  holdSilentMode($("overSilent").checked);
+  if (!speechPrimed && window.speechSynthesis){
+    try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); speechPrimed = true; } catch {}
+  }
+  try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
+}
+/* iPhone mutes page sounds in Silent mode unless the page counts as media playback:
+   ask for a playback audio session and loop a silent clip while cues are needed. */
+let quiet = null;
+function silentClip(){
+  const n = 8000, v = new DataView(new ArrayBuffer(44 + n));
+  const str = (o, x) => [...x].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
+  str(0,"RIFF"); v.setUint32(4,36+n,true); str(8,"WAVEfmt "); v.setUint32(16,16,true); v.setUint16(20,1,true); v.setUint16(22,1,true);
+  v.setUint32(24,8000,true); v.setUint32(28,8000,true); v.setUint16(32,1,true); v.setUint16(34,8,true); str(36,"data"); v.setUint32(40,n,true);
+  for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+  return URL.createObjectURL(new Blob([v], {type:"audio/wav"}));
+}
+function holdSilentMode(on){
+  try { if (navigator.audioSession) navigator.audioSession.type = on ? "playback" : "auto"; } catch {}
+  try {
+    if (!on) { if (quiet) quiet.pause(); return; }
+    if (!quiet) { quiet = new Audio(silentClip()); quiet.loop = true; quiet.setAttribute("playsinline", ""); }
+    const p = quiet.play(); if (p) p.catch(() => {});
+  } catch {}
+}
+function releaseSilentMode(){ setTimeout(() => { if (!s) holdSilentMode(false); }, 8000); }
+/* One cue at a time: beeps first, then the spoken word once the beeps have finished. */
+const NOTE_GAP = .34, NOTE_LEN = .22;
+let cueId = 0, speechTimer = null, utterance = null, testTimer = null;
+function beep(freqs){
+  let t = audio.currentTime + .08;
+  freqs.forEach(f => {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = "square"; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.35, t + .01);
+    g.gain.setValueAtTime(.35, t + NOTE_LEN - .04); g.gain.linearRampToValueAtTime(0, t + NOTE_LEN);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + NOTE_LEN + .02);
+    t += NOTE_GAP;
+  });
+}
+function say(text){
+  try {
+    if (speechSynthesis.speaking || speechSynthesis.pending) speechSynthesis.cancel();
+    speechSynthesis.resume();
+    utterance = new SpeechSynthesisUtterance(text); utterance.lang = "en-US";
+    speechSynthesis.speak(utterance);
+  } catch {}
+}
+async function cue(kind, c){
+  const id = ++cueId;
+  clearTimeout(speechTimer);
+  const notes = {run:[660,880,1100], walk:[700,460], alert:[300,300,300], done:[880,660,880,1100]}[kind];
+  const words = {run:"Run", walk:"Walk", alert:"Signal lost. Walk.", done:"Session complete. Cool down."}[kind];
+  let wait = 0;
+  if (c.sound && audio){
+    /* wake the audio engine before scheduling, or the first tones are lost or bunched */
+    if (audio.state !== "running"){
+      try { await Promise.race([audio.resume(), new Promise(r => setTimeout(r, 400))]); } catch {}
+    }
+    if (id !== cueId) return;
+    beep(notes); wait = (notes.length * NOTE_GAP + .25) * 1000;
+  }
+  if (c.voice && window.speechSynthesis) speechTimer = setTimeout(() => say(words), wait);
+}
+$("testSound").onclick = () => {
+  unlockAudio(); const c = readSettings(); clearTimeout(testTimer);
+  cue("run", c); testTimer = setTimeout(() => cue("walk", c), 3500); releaseSilentMode();
+};
+
+let wakeFailed = false;
+async function keepAwake(){
+  if (wake && !wake.released) return;
+  try {
+    wake = await navigator.wakeLock.request("screen");
+    wakeFailed = false;
+    wake.addEventListener("release", () => { if (s && !document.hidden) keepAwake(); });
+    if (!s) wake.release();
+  } catch { wakeFailed = true; }
+}
+document.addEventListener("visibilitychange", () => { if (s && !document.hidden) { keepAwake(); holdSilentMode($("overSilent").checked); } });
+
+/* ---------- session engine ---------- */
+function newSession(c, practice){
+  return {c, practice, t:0, phase:"warm", pt:0, above:0, below:0, paused:false, lost:false, rounds:[], round:null,
+          sum:0, n:0, peak:0, overSec:0, runHrSum:0, runSec:0, walkSec:0, started:new Date()};
+}
+function toRun(){
+  s.phase = "run"; s.pt = 0; s.above = 0; s.below = 0;
+  s.round = {runSec:0, reason:null, peak:hr, hrSum:0, n:0, recoverSec:null, ref:hr, drop60:null, walkSec:0};
+  s.rounds.push(s.round);
+  cue("run", s.c);
+}
+function toWalk(reason){
+  s.round.runSec = s.pt; s.round.reason = reason; s.round.ref = Math.max(s.round.ref, hr || 0);
+  s.phase = "walk"; s.pt = 0; s.above = 0; s.below = 0;
+  cue(reason === "signal" ? "alert" : "walk", s.c);
+}
+/* advance one slice of session time. ok = heart rate is current */
+function step(dt, ok){
+  const c = s.c, total = c.total * 60;
+  dt = Math.min(dt, total - s.t);
+  s.t += dt; s.pt += dt;
+  if (!ok){
+    if (!s.lost){ s.lost = true; if (s.phase === "run") toWalk("signal"); else cue("alert", c); }
+    s.above = s.below = 0;
+  } else {
+    s.lost = false;
+    s.sum += hr * dt; s.n += dt; s.peak = Math.max(s.peak, hr);
+    if (hr >= c.upper) s.overSec += dt;
+    s.above = hr >= c.upper ? s.above + dt : 0;
+    s.below = hr <= c.lower ? s.below + dt : 0;
+  }
+  const r = s.round, canRun = ok && total - s.t >= NO_NEW_RUN && s.below >= HOLD;
+  if (s.phase === "run"){
+    s.runSec += dt; r.runSec = s.pt;
+    if (ok){ r.peak = Math.max(r.peak, hr); r.ref = r.peak; r.hrSum += hr * dt; r.n += dt; s.runHrSum += hr * dt; }
+    if (s.above >= HOLD) toWalk("upper");
+    else if (s.pt >= c.maxRun) toWalk("time");
+  } else {
+    s.walkSec += dt;
+    if (r){
+      r.walkSec = s.pt;
+      if (ok){
+        if (s.pt <= 15){ r.ref = Math.max(r.ref, hr); r.peak = Math.max(r.peak, hr); }
+        if (r.recoverSec === null && s.below >= HOLD) r.recoverSec = Math.max(0, s.pt - HOLD);
+        if (r.drop60 === null && s.pt >= 60 && s.pt < 65) r.drop60 = r.ref - hr;
+      }
+    }
+    const waited = s.phase === "warm" ? s.pt >= c.warm * 60 : s.pt >= c.minWalk;
+    if (waited && canRun) toRun();
+  }
+}
+function simulate(dt){
+  const target = s.phase === "run" ? s.c.upper + 18 : s.c.lower - 14;
+  const tau = s.phase === "run" ? 70 : 65;
+  practiceHr += (target - practiceHr) * (1 - Math.exp(-dt / tau));
+  hr = Math.round(practiceHr); lastBeat = Date.now();
+}
+let prev = 0;
+function tick(){
+  const now = Date.now();
+  let dt = (now - prev) / 1000; prev = now;
+  if (!s || s.paused) return;
+  if (s.practice) dt *= 8;
+  while (dt > 0 && s.t < s.c.total * 60){
+    const d = Math.min(dt, 1); dt -= d;
+    if (s.practice) simulate(d);
+    step(d, fresh());
+  }
+  if (s.t >= s.c.total * 60 - .001) return finish(true);
+  render();
+}
+
+/* ---------- screens ---------- */
+const mmss = x => { x = Math.max(0, Math.round(x)); return Math.floor(x / 60) + ":" + String(x % 60).padStart(2, "0"); };
+function show(id){ document.querySelectorAll(".screen").forEach(e => e.classList.toggle("on", e.id === id)); window.scrollTo(0, 0); }
+function render(){
+  const c = s.c, ok = fresh(), run = s.phase === "run";
+  $("live").className = "screen on" + (!ok ? " lost" : run ? " run" : "");
+  $("left").textContent = mmss(c.total * 60 - s.t);
+  $("roundLabel").textContent = (s.practice ? "Practice. " : "") + (s.phase === "warm" ? "Warm-up" : "Round " + s.rounds.length);
+  const word = s.paused ? "PAUSED" : run ? "RUN" : "WALK";
+  if ($("cue").textContent !== word) $("cue").textContent = word;
+  $("hr").textContent = ok ? hr : "--";
+  $("next").textContent = !ok ? "No signal from the strap" : run ? "Walk at " + c.upper : "Run at " + c.lower;
+  $("phaseT").textContent = mmss(s.pt) + (run ? " of " + mmss(c.maxRun) + " max" : " walking");
+  let hint = "";
+  const left = c.total * 60 - s.t;
+  if (s.paused) hint = "Slow or stop the treadmill. Resume when ready.";
+  else if (!ok) hint = "Keep walking. Check that the strap is snug and wet.";
+  else if (!run && left < NO_NEW_RUN) hint = "Last minute. Keep walking.";
+  else if (s.phase === "warm") hint = s.pt < c.warm * 60 ? "First run in " + mmss(c.warm * 60 - s.pt) + " or later." : "Waiting for " + c.lower + " bpm.";
+  else if (!run && hr <= c.lower && s.pt < c.minWalk) hint = "Recovered. Run in " + mmss(c.minWalk - s.pt) + ".";
+  else if (!run && s.pt >= 180) hint = "Recovery is slow today. Keep walking.";
+  $("hint").textContent = wakeFailed && s.t < 20 ? "Screen may sleep. Set Auto-Lock to Never." : hint;
+  const lo = c.lower - 20, hi = c.upper + 15, pos = v => Math.max(0, Math.min(1, (v - lo) / (hi - lo))) * 84 + 8;
+  $("tickUp").style.bottom = pos(c.upper) + "%"; $("tickUp").firstChild.textContent = c.upper;
+  $("tickLow").style.bottom = pos(c.lower) + "%"; $("tickLow").firstChild.textContent = c.lower;
+  $("dot").style.bottom = pos(ok ? hr : lo) + "%";
+}
+function begin(practice){
+  unlockAudio();
+  const c = readSettings();
+  if (problem(c)) return refreshSetup();
+  if (practice){ practiceHr = c.lower - 8; hr = Math.round(practiceHr); lastBeat = Date.now(); }
+  s = newSession(c, practice);
+  prev = Date.now();
+  show("live"); render(); cue("walk", c); keepAwake();
+  timer = setInterval(tick, 250);
+}
+$("start").onclick = () => begin(false);
+$("practice").onclick = () => begin(true);
+$("pause").onclick = () => {
+  s.paused = !s.paused; prev = Date.now();
+  $("pause").textContent = s.paused ? "Resume" : "Pause";
+  render();
+};
+let armed = null;
+function disarm(){ clearTimeout(armed); armed = null; $("end").textContent = "End"; $("end").classList.remove("armed"); }
+$("end").onclick = () => {
+  if (armed) return finish(false);
+  $("end").textContent = "Tap again to end"; $("end").classList.add("armed");
+  armed = setTimeout(disarm, 3000);
+};
+
+/* ---------- results ---------- */
+const avg = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+function results(done){
+  const c = s.c, R = s.rounds;
+  const up = R.filter(r => r.reason === "upper"), rec = R.filter(r => r.reason !== "signal" && r.recoverSec !== null), drop = R.filter(r => r.reason !== "signal" && r.drop60 !== null);
+  const runN = R.reduce((a, r) => a + r.n, 0);
+  const runHr = runN ? s.runHrSum / runN : null;
+  const metres = mph => mph * 1609.344 / 60;   // per minute
+  return {
+    date: s.started.toISOString(), done, practice: s.practice, settings: c, seconds: s.t,
+    rounds: R.length,
+    toUpper: avg(up.map(r => r.runSec)), upperRuns: up.length,
+    capped: R.filter(r => r.reason === "time").length,
+    recover: avg(rec.map(r => r.recoverSec)), drop60: avg(drop.map(r => r.drop60)),
+    avgHr: s.n ? s.sum / s.n : null, peak: s.peak || null, overSec: s.overSec,
+    runSec: s.runSec,
+    perBeat: c.runSpeed && runHr ? metres(c.runSpeed) / runHr : null,
+    miles: c.runSpeed && c.walkSpeed ? (s.runSec * c.runSpeed + s.walkSec * c.walkSpeed) / 3600 : null,
+    detail: R.map(r => ({run: Math.round(r.runSec), reason: r.reason, peak: r.peak, recover: r.recoverSec === null ? null : Math.round(r.recoverSec), drop60: r.drop60}))
+  };
+}
+const rows = x => [
+  ["Rounds", x.rounds],
+  ["Average run before reaching " + x.settings.upper, x.toUpper === null ? "--" : mmss(x.toUpper)],
+  ["Average walk to get back to " + x.settings.lower, x.recover === null ? "--" : mmss(x.recover)],
+  ["Average drop in first 60 sec of walking", x.drop60 === null ? "--" : Math.round(x.drop60) + " bpm"],
+  ["Runs stopped by the time limit", x.capped],
+  ["Total running", mmss(x.runSec)],
+  ["Average heart rate", x.avgHr === null ? "--" : Math.round(x.avgHr) + " bpm"],
+  ["Peak heart rate", x.peak === null ? "--" : x.peak + " bpm"],
+  ["Time at or above " + x.settings.upper, mmss(x.overSec)],
+  ["Distance per heartbeat while running", x.perBeat === null ? "--" : x.perBeat.toFixed(2) + " m"],
+  ["Estimated distance", x.miles === null ? "--" : x.miles.toFixed(2) + " mi"]
+];
+const WHY = {upper:"reached limit", time:"time limit", signal:"signal lost", null:"unfinished"};
+let shown = null;
+function showSummary(x){
+  shown = x;
+  const c = x.settings;
+  $("sumTitle").textContent = x.done ? "Session complete" : "Session ended early";
+  $("sumSub").textContent = (x.practice ? "Practice data, not saved. " : "") + new Date(x.date).toLocaleString() + ". " + mmss(x.seconds) + " of " + c.total + " minutes. Run to " + c.upper + ", walk to " + c.lower + "." + (x.done ? " Walk a few minutes to cool down." : "");
+  $("sumTable").innerHTML = rows(x).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
+  $("roundTable").innerHTML = x.detail.length
+    ? "<tr><th>#</th><th>Run</th><th>Peak</th><th>Recovery</th><th>60 s drop</th></tr>" + x.detail.map((r, i) =>
+      `<tr><td>${i + 1}</td><td>${mmss(r.run)}${r.reason === "upper" ? "" : "*"}</td><td>${r.peak ?? "--"}</td><td>${r.recover === null || r.reason === "signal" ? "--" : mmss(r.recover)}</td><td>${r.reason === "signal" ? "--" : r.drop60 ?? "--"}</td></tr>`).join("")
+      + (x.detail.some(r => r.reason !== "upper") ? "<tr><td colspan=5 class=foot>* run did not reach the limit</td></tr>" : "")
+    : "<tr><td>No runs in this session.</td></tr>";
+  $("copyBox").hidden = true; $("sumMsg").textContent = "";
+  show("summary");
+}
+function finish(done){
+  clearInterval(timer); disarm();
+  if (done) cue("done", s.c);
+  const x = results(done);
+  if (!x.practice) store.set("hri.history", [...store.get("hri.history", []), x].slice(-60));
+  if (x.practice){ hr = null; lastBeat = 0; $("setHr").textContent = "--"; }
+  s = null; $("pause").textContent = "Pause";
+  releaseSilentMode();
+  try { wake && wake.release(); } catch {}
+  showSummary(x);
+}
+function asText(x){
+  return [(x.practice ? "PRACTICE " : "") + "AdaptiveHR session " + new Date(x.date).toLocaleString(),
+    `Limits ${x.settings.lower}-${x.settings.upper} bpm; ${mmss(x.seconds)} of ${x.settings.total} min; speeds run ${x.settings.runSpeed ?? "--"} / walk ${x.settings.walkSpeed ?? "--"} mph`,
+    ...rows(x).map(([k, v]) => k + ": " + v),
+    "Round, run sec, ended by, peak, recovery sec, 60s drop",
+    ...x.detail.map((r, i) => [i + 1, r.run, WHY[r.reason], r.peak ?? "", r.recover ?? "", r.drop60 ?? ""].join(", "))].join("\n");
+}
+$("copy").onclick = async () => {
+  const text = asText(shown);
+  try { await navigator.clipboard.writeText(text); $("sumMsg").textContent = "Copied. Paste it into Notes or the Health chat."; }
+  catch { $("copyBox").hidden = false; $("copyBox").value = text; $("copyBox").select(); $("sumMsg").textContent = "Press and hold the text to copy it."; }
+};
+$("again").onclick = () => { show("setup"); refreshSetup(); };
+$("showLast").onclick = () => showSummary(store.get("hri.history", []).at(-1));
+
+refreshSetup();
+setInterval(() => { if (!s){ if (!fresh()){ $("setHr").textContent = "--"; if (hr !== null){ hr = null; $("strapState").textContent = "No signal"; } } refreshSetup(); } }, 3000);
+</script>
+</body>
+</html>
