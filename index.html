@@ -76,7 +76,7 @@ textarea{width:100%;height:160px;margin-top:10px;background:var(--panel);color:v
 <body>
 
 <main id="setup" class="screen on">
-  <h1>AdaptiveHR <small style="font-size:13px;font-weight:400;opacity:.6">v1.3</small></h1>
+  <h1>AdaptiveHR <small style="font-size:13px;font-weight:400;opacity:.6">v1.4</small></h1>
   <div class="strap">
     <div><b id="setHr">--</b><span id="strapState">Strap not connected</span></div>
     <button id="connect">Connect strap</button>
@@ -109,6 +109,7 @@ textarea{width:100%;height:160px;margin-top:10px;background:var(--panel);color:v
     </div>
     <label class="check"><input id="sound" type="checkbox"> Beeps</label>
     <label class="check"><input id="voice" type="checkbox"> Spoken "run" and "walk"</label>
+    <label class="check"><input id="music" type="checkbox" checked> Let music keep playing (cues follow the Silent switch)</label>
     <button type="button" id="testSound" class="quiet">Play the cues</button>
   </details>
 
@@ -166,10 +167,11 @@ let hr = null, lastBeat = 0, device = null, s = null, timer = null, wake = null,
 const saved = Object.assign({}, DEFAULTS, store.get("hri.settings", {}));
 FIELDS.forEach(f => $(f).value = saved[f]);
 $("sound").checked = saved.sound; $("voice").checked = saved.voice;
+$("music").checked = saved.music !== false;
 function readSettings(){
   const c = {};
   FIELDS.forEach(f => c[f] = $(f).value === "" ? null : Number($(f).value));
-  c.sound = $("sound").checked; c.voice = $("voice").checked;
+  c.sound = $("sound").checked; c.voice = $("voice").checked; c.music = $("music").checked;
   return c;
 }
 function problem(c){
@@ -253,7 +255,9 @@ const clips = {};
 function unlockAudio(){
   if (player) return;
   player = new Audio(); player.preload = "auto"; player.setAttribute("playsinline", "");
-  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+}
+function audioMode(c){
+  try { if (navigator.audioSession) navigator.audioSession.type = c.music ? "ambient" : "playback"; } catch {}
 }
 function buildClip(kind, withBeeps, withVoice){
   const parts = [], quiet = sec => new Int16Array(Math.round(sec * RATE));
@@ -283,6 +287,7 @@ function cue(kind, c){
   if (!player || (!c.sound && !c.voice)) return;
   const key = kind + (c.sound ? "b" : "") + (c.voice ? "v" : "");
   clips[key] = clips[key] || buildClip(kind, c.sound, c.voice);
+  audioMode(c);
   player.src = clips[key];
   const p = player.play(); if (p) p.catch(() => {});
 }
