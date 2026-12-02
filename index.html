@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#0f1c2b">
+<meta name="theme-color" content="#091c2a">
 <title>AdaptiveHR</title>
 <style>
-:root{--ink:#0f1c2b;--panel:#1a2b3f;--line:#31475f;--paper:#f3f7f8;--soft:#a9bbcc;--run:#ffc53d;--walk:#62bdf6;--alert:#ff6b6b;
+:root{--ink:#091c2a;--panel:#0f3248;--line:#1f5b78;--paper:#f4faff;--soft:#9cc2d8;--run:#f7a21b;--walk:#35bdf7;--alert:#ff7a70;--lime:#c8f53a;
 --num:"Avenir Next Condensed","Roboto Condensed","Arial Narrow",sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{background:var(--ink);color:var(--paper);font:17px/1.4 "Avenir Next",-apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
@@ -15,11 +15,12 @@ body{min-height:100vh;min-height:100dvh;touch-action:manipulation}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:2px solid var(--line);background:transparent;border-radius:14px;padding:14px 16px;font-weight:600}
 button:disabled{opacity:.4;cursor:default}
-:focus-visible{outline:3px solid var(--paper);outline-offset:2px}
+:focus-visible{outline:3px solid var(--lime);outline-offset:2px}
 .screen{display:none;max-width:560px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom))}
 .screen.on{display:block}
 h1{font-size:26px;line-height:1.15;margin-bottom:16px}
-h2{font-size:19px;margin:24px 0 8px}
+h2{font-size:19px;margin:0 0 8px;color:var(--walk)}
+hr{border:0;border-top:1px solid rgba(244,250,255,.6);margin:20px 0}
 .strap{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel);border-radius:18px;padding:14px 16px}
 .strap b{font:700 46px/1 var(--num);font-variant-numeric:tabular-nums}
 .strap span{color:var(--soft);font-size:15px;display:block}
@@ -28,13 +29,13 @@ label{display:block;font-size:15px;color:var(--soft)}
 input[type=number]{display:block;width:100%;margin-top:4px;background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:10px 12px;font:700 30px var(--num)}
 label.up input{border-color:var(--run)} label.low input{border-color:var(--walk)}
 .seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;align-items:stretch}
-.seg button[aria-pressed=true]{background:var(--paper);color:var(--ink);border-color:var(--paper)}
+.seg button[aria-pressed=true]{background:var(--lime);color:var(--ink);border-color:var(--lime)}
 .seg input[type=number]{margin:0;height:100%;font-size:24px;text-align:center}
 .check{display:flex;gap:10px;align-items:center;margin-top:14px;color:var(--paper)}
 .check input{width:24px;height:24px}
-details{margin-top:18px;border-top:1px solid var(--line);padding-top:12px}
-summary{cursor:pointer;font-weight:600;padding:4px 0}
-.primary{display:block;width:100%;margin-top:18px;background:var(--paper);color:var(--ink);border-color:var(--paper);font-size:21px;padding:18px}
+details{margin-top:0}
+summary{cursor:pointer;font-size:19px;font-weight:700;padding:4px 0;color:var(--walk)}
+.primary{display:block;width:100%;margin-top:18px;background:var(--lime);color:var(--ink);border-color:var(--lime);font-size:21px;padding:18px}
 .quiet{display:block;width:100%;margin-top:10px}
 .msg{min-height:24px;margin-top:10px;color:var(--run);font-size:15px}
 .note{color:var(--soft);font-size:15px;margin-top:8px}
@@ -76,18 +77,20 @@ textarea{width:100%;height:160px;margin-top:10px;background:var(--panel);color:v
 <body>
 
 <main id="setup" class="screen on">
-  <h1>AdaptiveHR <small style="font-size:13px;font-weight:400;opacity:.6">v1.5</small></h1>
+  <h1>AdaptiveHR <small style="font-size:13px;font-weight:400;opacity:.6">v1.8</small></h1>
   <div class="strap">
     <div><b id="setHr">--</b><span id="strapState">Strap not connected</span></div>
     <button id="connect">Connect strap</button>
   </div>
 
-  <div class="pair">
-    <label class="up">Run until (bpm)<input id="upper" type="number" inputmode="numeric" min="80" max="200"></label>
+  <hr>
+  <div class="pair" style="margin-top:0">
     <label class="low">Walk until (bpm)<input id="lower" type="number" inputmode="numeric" min="60" max="180"></label>
+    <label class="up">Run until (bpm)<input id="upper" type="number" inputmode="numeric" min="80" max="200"></label>
   </div>
 
-  <h2>Total minutes</h2>
+  <hr>
+  <h2>Total Minutes</h2>
   <p class="note" style="margin:-4px 0 8px">Tap 30 or 40, or type another number in the third box.</p>
   <div class="seg">
     <button type="button" data-min="30">30</button>
@@ -95,13 +98,15 @@ textarea{width:100%;height:160px;margin-top:10px;background:var(--panel);color:v
     <input id="total" type="number" inputmode="numeric" min="5" max="90" aria-label="Total minutes">
   </div>
 
-  <div class="pair">
+  <hr>
+  <div class="pair" style="margin-top:0">
     <label>Run speed (mph)<input id="runSpeed" type="number" inputmode="decimal" step="0.1" placeholder="--"></label>
     <label>Walk speed (mph)<input id="walkSpeed" type="number" inputmode="decimal" step="0.1" placeholder="--"></label>
   </div>
 
+  <hr>
   <details>
-    <summary>Timing and sound</summary>
+    <summary>Timing and Sound</summary>
     <div class="pair">
       <label>Warm-up walk (min)<input id="warm" type="number" inputmode="decimal" min="1" max="20"></label>
       <label>Shortest walk (sec)<input id="minWalk" type="number" inputmode="numeric" min="30" max="300"></label>
@@ -109,9 +114,9 @@ textarea{width:100%;height:160px;margin-top:10px;background:var(--panel);color:v
     </div>
     <label class="check"><input id="sound" type="checkbox"> Beeps</label>
     <label class="check"><input id="voice" type="checkbox"> Spoken "run" and "walk"</label>
-    <label>Cue audio mode<select id="mode"><option value="ambient">Mix with music</option><option value="transient">Lower music briefly</option><option value="transient-solo">Pause music briefly</option><option value="playback">Play over everything</option><option value="auto">Phone default</option></select></label>
     <button type="button" id="testSound" class="quiet">Play the cues</button>
   </details>
+  <hr style="margin-bottom:0">
 
   <button id="start" class="primary">Start session</button>
   <button id="practice" class="quiet">Practice without strap (8x speed)</button>
@@ -140,8 +145,10 @@ textarea{width:100%;height:160px;margin-top:10px;background:var(--panel);color:v
   <h1 id="sumTitle">Session complete</h1>
   <p class="note" id="sumSub"></p>
   <table id="sumTable"></table>
+  <hr>
   <h2>Each round</h2>
   <table class="rounds" id="roundTable"></table>
+  <hr style="margin-bottom:0">
   <button id="copy" class="primary">Copy results</button>
   <textarea id="copyBox" hidden readonly aria-label="Results text"></textarea>
   <button id="again" class="quiet">Back to settings</button>
@@ -167,11 +174,10 @@ let hr = null, lastBeat = 0, device = null, s = null, timer = null, wake = null,
 const saved = Object.assign({}, DEFAULTS, store.get("hri.settings", {}));
 FIELDS.forEach(f => $(f).value = saved[f]);
 $("sound").checked = saved.sound; $("voice").checked = saved.voice;
-$("mode").value = saved.mode || "ambient";
 function readSettings(){
   const c = {};
   FIELDS.forEach(f => c[f] = $(f).value === "" ? null : Number($(f).value));
-  c.sound = $("sound").checked; c.voice = $("voice").checked; c.mode = $("mode").value;
+  c.sound = $("sound").checked; c.voice = $("voice").checked;
   return c;
 }
 function problem(c){
@@ -257,7 +263,7 @@ function unlockAudio(){
   player = new Audio(); player.preload = "auto"; player.setAttribute("playsinline", "");
 }
 function audioMode(c){
-  try { if (navigator.audioSession) navigator.audioSession.type = c.mode; } catch {}
+  try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {}
 }
 function buildClip(kind, withBeeps, withVoice){
   const parts = [], quiet = sec => new Int16Array(Math.round(sec * RATE));
@@ -291,7 +297,6 @@ function cue(kind, c){
   player.src = clips[key];
   const p = player.play(); if (p) p.catch(() => {});
 }
-$("mode").onchange = () => { clips.__x = 0; $("setupMsg").textContent = navigator.audioSession ? "" : "This browser does not expose audio modes, so the choice has no effect."; };
 $("testSound").onclick = () => {
   unlockAudio(); const c = readSettings(); clearTimeout(testTimer);
   cue("run", c); testTimer = setTimeout(() => cue("walk", c), 3500);
@@ -304,10 +309,17 @@ async function keepAwake(){
     wake = await navigator.wakeLock.request("screen");
     wakeFailed = false;
     wake.addEventListener("release", () => { if (s && !document.hidden) keepAwake(); });
-    if (!s) wake.release();
   } catch { wakeFailed = true; }
 }
-document.addEventListener("visibilitychange", () => { if (s && !document.hidden) keepAwake(); });
+/* Setup screen: keep the phone awake while you are using it, then let it sleep after 15 idle minutes. */
+let idleTimer = null;
+function idleAwake(){
+  keepAwake(); clearTimeout(idleTimer);
+  idleTimer = setTimeout(() => { if (!s) { try { wake && wake.release(); } catch {} } }, 15 * 60000);
+}
+["pointerdown","touchstart","keydown"].forEach(e => document.addEventListener(e, () => { if (!s) idleAwake(); }, {passive:true}));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { if (s) keepAwake(); else idleAwake(); } });
+idleAwake();
 
 /* ---------- session engine ---------- */
 function newSession(c, practice){
