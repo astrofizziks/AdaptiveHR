@@ -48,6 +48,7 @@ summary{cursor:pointer;font-size:19px;font-weight:700;padding:4px 0;color:var(--
 .top small{font:600 16px "Avenir Next",sans-serif}
 #cue{grid-column:1/-1;font:800 clamp(72px,min(27vw,17vh),170px)/.95 var(--num)}
 .mid{grid-column:1;align-self:center;min-width:0}
+#cue.long{font-size:clamp(40px,min(13vw,11vh),96px);white-space:nowrap;align-self:center}
 #hr{font:800 clamp(110px,min(36vw,28vh),240px)/.9 var(--num);font-variant-numeric:tabular-nums}
 #next{font-size:20px;font-weight:600;margin-top:10px}
 #phaseT{font:700 26px var(--num);margin-top:4px}
@@ -63,6 +64,7 @@ summary{cursor:pointer;font-size:19px;font-weight:700;padding:4px 0;color:var(--
  #live.on{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 100px;grid-template-rows:auto minmax(0,1fr) auto auto;padding-top:8px;padding-bottom:10px;row-gap:2px}
  #hint{min-height:22px;font-size:14px} .controls button{padding:9px;font-size:17px} #next{margin-top:2px;font-size:16px} #phaseT{font-size:20px;margin-top:0}
  #cue{grid-column:1;grid-row:2;align-self:center;font-size:min(14vw,32vh)}
+ #cue.long{font-size:min(6vw,16vh)}
  .mid{grid-column:2;grid-row:2} #hr{font-size:min(19vw,34vh)} .rail{grid-column:3;grid-row:2;min-height:0}
 }
 table{width:100%;border-collapse:collapse;margin-top:6px}
@@ -77,7 +79,7 @@ textarea{width:100%;height:160px;margin-top:10px;background:var(--panel);color:v
 <body>
 
 <main id="setup" class="screen on">
-  <h1>AdaptiveHR <small style="font-size:13px;font-weight:400;opacity:.6">v1.8</small></h1>
+  <h1>AdaptiveHR <small style="font-size:13px;font-weight:400;opacity:.6">v1.9</small></h1>
   <div class="strap">
     <div><b id="setHr">--</b><span id="strapState">Strap not connected</span></div>
     <button id="connect">Connect strap</button>
@@ -111,6 +113,7 @@ textarea{width:100%;height:160px;margin-top:10px;background:var(--panel);color:v
       <label>Warm-up walk (min)<input id="warm" type="number" inputmode="decimal" min="1" max="20"></label>
       <label>Shortest walk (sec)<input id="minWalk" type="number" inputmode="numeric" min="30" max="300"></label>
       <label>Longest run (sec)<input id="maxRun" type="number" inputmode="numeric" min="30" max="600"></label>
+      <label>Cool-down (min)<input id="cool" type="number" inputmode="decimal" min="1" max="20"></label>
     </div>
     <label class="check"><input id="sound" type="checkbox"> Beeps</label>
     <label class="check"><input id="voice" type="checkbox"> Spoken "run" and "walk"</label>
@@ -165,8 +168,8 @@ const store = {
 const HOLD = 3;          // seconds a threshold must hold before switching
 const STALE_MS = 5000;   // no reading for this long = signal lost
 const NO_NEW_RUN = 60;   // no new run in the final seconds
-const FIELDS = ["upper","lower","total","runSpeed","walkSpeed","warm","minWalk","maxRun"];
-const DEFAULTS = {upper:"",lower:"",total:30,runSpeed:"",walkSpeed:"",warm:5,minWalk:90,maxRun:180,sound:true,voice:true};
+const FIELDS = ["upper","lower","total","runSpeed","walkSpeed","warm","minWalk","maxRun","cool"];
+const DEFAULTS = {upper:"",lower:"",total:30,runSpeed:"",walkSpeed:"",warm:5,minWalk:90,maxRun:180,cool:5,sound:true,voice:true};
 
 let hr = null, lastBeat = 0, device = null, s = null, timer = null, wake = null, audio = null, practiceHr = 90;
 
@@ -187,6 +190,7 @@ function problem(c){
   if (!(c.total >= 5 && c.total <= 90)) return "Total time must be 5 to 90 minutes.";
   if (!(c.warm >= 1) || c.warm >= c.total) return "Warm-up must be at least 1 minute and shorter than the session.";
   if (!(c.minWalk >= 30) || !(c.maxRun >= 30)) return "Walk and run limits must be at least 30 seconds.";
+  if (!(c.cool >= 1 && c.cool <= 20)) return "Cool-down must be 1 to 20 minutes.";
   return "";
 }
 function refreshSetup(){
@@ -324,7 +328,7 @@ idleAwake();
 /* ---------- session engine ---------- */
 function newSession(c, practice){
   return {c, practice, t:0, phase:"warm", pt:0, above:0, below:0, paused:false, lost:false, rounds:[], round:null,
-          sum:0, n:0, peak:0, overSec:0, runHrSum:0, runSec:0, walkSec:0, started:new Date()};
+          sum:0, n:0, peak:0, overSec:0, coolT:0, runHrSum:0, runSec:0, walkSec:0, started:new Date()};
 }
 function toRun(){
   s.phase = "run"; s.pt = 0; s.above = 0; s.below = 0;
@@ -337,10 +341,20 @@ function toWalk(reason){
   s.phase = "walk"; s.pt = 0; s.above = 0; s.below = 0;
   cue(reason === "signal" ? "alert" : "walk", s.c);
 }
+/* Total Minutes is the interval time. The cool-down is added after it, and a run in progress is finished first. */
+const timeUp = () => s.t >= s.c.total * 60 - .001;
+const over = () => s.phase === "cool" && s.coolT >= s.c.cool * 60 - .001;
+/* pt is not reset here, so recovery after the last run keeps counting from the moment the walk began */
+function toCool(announce){
+  s.phase = "cool"; s.coolT = 0;
+  if (announce) cue("walk", s.c);
+}
 /* advance one slice of session time. ok = heart rate is current */
 function step(dt, ok){
   const c = s.c, total = c.total * 60;
-  dt = Math.min(dt, total - s.t);
+  const before = s.phase;
+  if (before === "cool"){ dt = Math.min(dt, c.cool * 60 - s.coolT); s.coolT += dt; }
+  else if (!timeUp()) dt = Math.min(dt, total - s.t);
   s.t += dt; s.pt += dt;
   if (!ok){
     if (!s.lost){ s.lost = true; if (s.phase === "run") toWalk("signal"); else cue("alert", c); }
@@ -371,6 +385,8 @@ function step(dt, ok){
     const waited = s.phase === "warm" ? s.pt >= c.warm * 60 : s.pt >= c.minWalk;
     if (waited && canRun) toRun();
   }
+  /* a run that just ended has already played its own cue */
+  if (timeUp() && s.phase !== "run" && s.phase !== "cool") toCool(before !== "run" && ok);
 }
 function simulate(dt){
   const target = s.phase === "run" ? s.c.upper + 18 : s.c.lower - 14;
@@ -384,12 +400,12 @@ function tick(){
   let dt = (now - prev) / 1000; prev = now;
   if (!s || s.paused) return;
   if (s.practice) dt *= 8;
-  while (dt > 0 && s.t < s.c.total * 60){
+  while (dt > 0 && !over()){
     const d = Math.min(dt, 1); dt -= d;
     if (s.practice) simulate(d);
     step(d, fresh());
   }
-  if (s.t >= s.c.total * 60 - .001) return finish(true);
+  if (over()) return finish(true);
   render();
 }
 
@@ -399,17 +415,21 @@ function show(id){ document.querySelectorAll(".screen").forEach(e => e.classList
 function render(){
   const c = s.c, ok = fresh(), run = s.phase === "run";
   $("live").className = "screen on" + (!ok ? " lost" : run ? " run" : "");
-  $("left").textContent = mmss(c.total * 60 - s.t);
-  $("roundLabel").textContent = (s.practice ? "Practice. " : "") + (s.phase === "warm" ? "Warm-up" : "Round " + s.rounds.length);
-  const word = s.paused ? "PAUSED" : run ? "RUN" : "WALK";
+  const cool = s.phase === "cool", lastRun = run && timeUp();
+  $("left").textContent = mmss(cool ? c.cool * 60 - s.coolT : c.total * 60 - s.t);
+  $("roundLabel").textContent = (s.practice ? "Practice. " : "") + (s.phase === "warm" ? "Warm-up" : cool ? "Cool-down" : lastRun ? "Final run" : "Round " + s.rounds.length);
+  const word = s.paused ? "PAUSED" : run ? "RUN" : cool ? "COOL DOWN" : "WALK";
+  $("cue").classList.toggle("long", word === "COOL DOWN");
   if ($("cue").textContent !== word) $("cue").textContent = word;
   $("hr").textContent = ok ? hr : "--";
-  $("next").textContent = !ok ? "No signal from the strap" : run ? "Walk at " + c.upper : "Run at " + c.lower;
+  $("next").textContent = !ok ? "No signal from the strap" : run ? "Walk at " + c.upper : cool ? "Easy walk" : "Run at " + c.lower;
   $("phaseT").textContent = mmss(s.pt) + (run ? " of " + mmss(c.maxRun) + " max" : " walking");
   let hint = "";
   const left = c.total * 60 - s.t;
   if (s.paused) hint = "Slow or stop the treadmill. Resume when ready.";
   else if (!ok) hint = "Keep walking. Check that the strap is snug and wet.";
+  else if (cool) hint = "Slow the treadmill to an easy pace.";
+  else if (lastRun) hint = "Last run. Cool-down follows.";
   else if (!run && left < NO_NEW_RUN) hint = "Last minute. Keep walking.";
   else if (s.phase === "warm") hint = s.pt < c.warm * 60 ? "First run in " + mmss(c.warm * 60 - s.pt) + " or later." : "Waiting for " + c.lower + " bpm.";
   else if (!run && hr <= c.lower && s.pt < c.minWalk) hint = "Recovered. Run in " + mmss(c.minWalk - s.pt) + ".";
@@ -440,7 +460,7 @@ $("pause").onclick = () => {
 let armed = null;
 function disarm(){ clearTimeout(armed); armed = null; $("end").textContent = "End"; $("end").classList.remove("armed"); }
 $("end").onclick = () => {
-  if (armed) return finish(false);
+  if (armed) return finish(s.phase === "cool");
   $("end").textContent = "Tap again to end"; $("end").classList.add("armed");
   armed = setTimeout(disarm, 3000);
 };
@@ -485,7 +505,7 @@ function showSummary(x){
   shown = x;
   const c = x.settings;
   $("sumTitle").textContent = x.done ? "Session complete" : "Session ended early";
-  $("sumSub").textContent = (x.practice ? "Practice data, not saved. " : "") + new Date(x.date).toLocaleString() + ". " + mmss(x.seconds) + " of " + c.total + " minutes. Run to " + c.upper + ", walk to " + c.lower + "." + (x.done ? " Walk a few minutes to cool down." : "");
+  $("sumSub").textContent = (x.practice ? "Practice data, not saved. " : "") + new Date(x.date).toLocaleString() + ". " + (c.cool ? mmss(x.seconds) + " total (" + c.total + " min intervals, then cool-down). Run to " : mmss(x.seconds) + " of " + c.total + " minutes. Run to ") + c.upper + ", walk to " + c.lower + "." + (x.done && !c.cool ? " Walk a few minutes to cool down." : "");
   $("sumTable").innerHTML = rows(x).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
   $("roundTable").innerHTML = x.detail.length
     ? "<tr><th>#</th><th>Run</th><th>Peak</th><th>Recovery</th><th>60 s drop</th></tr>" + x.detail.map((r, i) =>
@@ -507,7 +527,7 @@ function finish(done){
 }
 function asText(x){
   return [(x.practice ? "PRACTICE " : "") + "AdaptiveHR session " + new Date(x.date).toLocaleString(),
-    `Limits ${x.settings.lower}-${x.settings.upper} bpm; ${mmss(x.seconds)} of ${x.settings.total} min; speeds run ${x.settings.runSpeed ?? "--"} / walk ${x.settings.walkSpeed ?? "--"} mph`,
+    `Limits ${x.settings.lower}-${x.settings.upper} bpm; ${mmss(x.seconds)} ${x.settings.cool ? "total, intervals " + x.settings.total + " min + cool-down " + x.settings.cool : "of " + x.settings.total} min; speeds run ${x.settings.runSpeed ?? "--"} / walk ${x.settings.walkSpeed ?? "--"} mph`,
     ...rows(x).map(([k, v]) => k + ": " + v),
     "Round, run sec, ended by, peak, recovery sec, 60s drop",
     ...x.detail.map((r, i) => [i + 1, r.run, WHY[r.reason], r.peak ?? "", r.recover ?? "", r.drop60 ?? ""].join(", "))].join("\n");
