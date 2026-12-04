@@ -26,7 +26,7 @@ h2{font-size:20px;margin:0 0 8px;font-weight:800}
 hr{display:none}
 .ic,.strap::before,#start::before,#pause::before,#end::before,#copy::before,#sumTable td:first-child::before,#sumTitle.done::before,#sumTitle.done::after{content:"";display:inline-block;width:22px;height:22px;flex:none;background:currentColor;-webkit-mask:center/contain no-repeat;mask:center/contain no-repeat}
 .brand{text-align:center;position:relative;margin-bottom:16px}
-.brand img{display:block;width:180px;max-width:56%;height:auto;margin:0 auto}
+.brand img{display:block;width:126px;max-width:39%;height:auto;margin:0 auto}
 .brand small{position:absolute;right:0;top:0;font-size:13px;font-weight:600;font-style:normal;color:var(--soft)}
 
 /* setup */
@@ -41,7 +41,7 @@ hr{display:none}
 label{display:block;font-size:15px;color:var(--paper);min-width:0}
 input[type=number]{display:block;width:100%;min-width:0;margin-top:6px;background:rgba(16,50,73,.75);border:2px solid var(--line);border-radius:14px;padding:10px 14px;font:800 26px var(--num);font-variant-numeric:tabular-nums}
 label.low input,label.up input{font-size:40px;border-width:2.5px}
-label.up input{border-color:var(--run);box-shadow:0 0 14px rgba(247,162,27,.28)} label.low input{border-color:var(--walk);box-shadow:0 0 14px rgba(8,200,229,.28)}
+label.up input{border-color:var(--run);box-shadow:0 0 14px rgba(247,162,27,.28)} label.low input{border-color:var(--lime);box-shadow:0 0 14px rgba(184,239,39,.28)}
 .seg{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;align-items:stretch}
 .seg button{font:800 24px var(--num)}
 .seg button[aria-pressed=true]{background:var(--hot);color:var(--ink);border-color:#ffb43c;box-shadow:0 0 16px rgba(247,138,20,.45)}
@@ -50,7 +50,7 @@ label.up input{border-color:var(--run);box-shadow:0 0 14px rgba(247,162,27,.28)}
 .check input{width:24px;height:24px;accent-color:var(--run)}
 summary{cursor:pointer;font-size:20px;font-weight:800;padding:4px 0}
 summary::marker{color:var(--run)}
-.primary{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin-top:18px;background:var(--hot);color:#fff;border:1.5px solid #ffb43c;font-size:22px;font-weight:800;padding:18px;border-radius:24px;box-shadow:0 6px 22px rgba(247,120,12,.4);text-shadow:0 1px 2px rgba(0,0,0,.35)}
+.primary{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;margin-top:8px;background:var(--hot);color:#fff;border:1.5px solid #ffb43c;font-size:22px;font-weight:800;padding:18px;border-radius:24px;box-shadow:0 6px 22px rgba(247,120,12,.4);text-shadow:0 1px 2px rgba(0,0,0,.35)}
 .quiet{display:block;width:100%;margin-top:10px;background:transparent}
 .msg{min-height:24px;margin-top:10px;color:var(--run);font-size:15px;text-align:center}
 .note{color:var(--soft);font-size:15px;margin-top:8px}
@@ -59,7 +59,7 @@ summary::marker{color:var(--run)}
 #live{--acc:var(--walk);--glow:rgba(8,200,229,.5);max-width:none;height:100vh;height:100dvh;background:radial-gradient(130% 52% at 50% 0,var(--glow),rgba(9,28,42,0) 100%),var(--ink);padding:calc(10px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 #live.run{--acc:var(--run);--glow:rgba(247,138,20,.55)} #live.lost{--acc:var(--alert);--glow:rgba(255,119,112,.6)}
 #live.on{display:flex;flex-direction:column;text-align:center}
-.top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font:800 32px var(--num);font-variant-numeric:tabular-nums}
+.top{display:flex;flex-direction:row-reverse;justify-content:space-between;align-items:baseline;gap:8px;font:800 32px var(--num);font-variant-numeric:tabular-nums}
 .top small{font:600 17px "Avenir Next",sans-serif}
 .word{display:flex;flex-direction:column;align-items:center}
 .word .ic{width:min(44px,6vh);height:min(44px,6vh);background:var(--acc)}
@@ -82,10 +82,11 @@ summary::marker{color:var(--run)}
 #phaseT{font:800 clamp(24px,min(8vw,4.6vh),34px) var(--num);font-variant-numeric:tabular-nums}
 #hint{min-height:44px;font-size:15px;font-weight:600;color:var(--soft);display:flex;align-items:center;justify-content:center}
 .controls{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.controls button{display:flex;align-items:center;justify-content:center;gap:10px;padding:16px;font-size:21px;border-radius:20px}
+.controls button{display:flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap;padding:16px 8px;font-size:21px;border-radius:20px}
 .controls #pause{border-color:var(--soft)}
 .controls #end{background:var(--hot);border-color:#ffb43c;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35)}
-.controls button.armed,.controls #end.armed{background:var(--alert);border-color:var(--paper);color:var(--ink);text-shadow:none;font-size:17px}
+.controls #end.armed{border-color:var(--paper)}
+.controls #end.armed::before{display:none}
 @media (orientation:landscape) and (max-height:520px){
  #live.on{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto minmax(0,1fr) auto auto auto auto;grid-template-areas:"top top" "word gauge" "next gauge" "time gauge" "rail rail" "hint hint" "btn btn";column-gap:16px;padding-top:4px;padding-bottom:8px}
  .top{grid-area:top;font-size:24px} .word{grid-area:word} .word .ic{display:none!important} .gauge{grid-area:gauge} #next{grid-area:next;font-size:17px;align-self:end} #phaseT{grid-area:time;font-size:21px}
@@ -123,7 +124,7 @@ table{width:100%;border-collapse:collapse}
 #chart span{display:block;border-top:1px solid var(--line);color:var(--soft)}
 .key{font-size:13px;color:var(--soft);margin-top:6px}
 #roundDetails{margin-top:8px}
-#roundDetails summary{font-size:16px;color:var(--run);text-align:right}
+#roundDetails summary{font-size:16px;color:var(--run);text-align:left}
 td,th{text-align:left;padding:9px 4px;border-bottom:1px solid var(--line);vertical-align:top}
 .rounds{margin-top:6px}
 .rounds td,.rounds th{font:700 18px var(--num);font-variant-numeric:tabular-nums;text-align:right;padding:9px 6px}
@@ -189,9 +190,9 @@ textarea{width:100%;height:160px;margin-top:10px;background:var(--panel);color:v
     <summary>Timing and Sound</summary>
     <div class="pair">
       <label>Warm-up walk (min)<input id="warm" type="number" inputmode="decimal" min="1" max="20"></label>
+      <label>Cool-down (min)<input id="cool" type="number" inputmode="decimal" min="1" max="20"></label>
       <label>Shortest walk (sec)<input id="minWalk" type="number" inputmode="numeric" min="30" max="300"></label>
       <label>Longest run (sec)<input id="maxRun" type="number" inputmode="numeric" min="30" max="600"></label>
-      <label>Cool-down (min)<input id="cool" type="number" inputmode="decimal" min="1" max="20"></label>
     </div>
     <label class="check"><input id="sound" type="checkbox"> Beeps</label>
     <label class="check"><input id="voice" type="checkbox"> Spoken "run" and "walk"</label>
@@ -199,10 +200,10 @@ textarea{width:100%;height:160px;margin-top:10px;background:var(--panel);color:v
   </details>
   <hr style="margin-bottom:0">
 
-  <button id="start" class="primary">Start session</button>
-  <button id="practice" class="quiet">Practice without strap (8x speed)</button>
   <p class="msg" id="setupMsg" role="status"></p>
+  <button id="start" class="primary">Start session</button>
   <button id="showLast" class="quiet" hidden>Show last session</button>
+  <button id="practice" class="quiet">Demo (8x speed)</button>
 </main>
 
 <main id="live" class="screen">
@@ -285,6 +286,11 @@ function refreshSetup(){
   $("showLast").hidden = !store.get("hri.history", []).length;
 }
 $("setup").addEventListener("input", refreshSetup);
+/* the third Total Minutes box empties when tapped, so a new number replaces the old one */
+let totalBefore = "";
+function restoreTotal(){ if ($("total").value === "" && totalBefore !== ""){ $("total").value = totalBefore; refreshSetup(); } }
+$("total").addEventListener("focus", () => { totalBefore = $("total").value || totalBefore; $("total").value = ""; });
+$("total").addEventListener("blur", restoreTotal);
 document.querySelectorAll("[data-min]").forEach(b => b.onclick = () => { $("total").value = b.dataset.min; refreshSetup(); });
 
 /* ---------- strap ---------- */
@@ -498,7 +504,7 @@ function render(){
   $("live").className = "screen on" + (!ok ? " lost" : run ? " run" : "");
   const cool = s.phase === "cool", lastRun = run && timeUp();
   $("left").textContent = mmss(cool ? c.cool * 60 - s.coolT : c.total * 60 - s.t);
-  $("roundLabel").textContent = (s.practice ? "Practice. " : "") + (s.phase === "warm" ? "Warm-up" : cool ? "Cool-down" : lastRun ? "Final run" : "Round " + s.rounds.length);
+  $("roundLabel").textContent = (s.practice ? "Demo. " : "") + (s.phase === "warm" ? "Warm-up" : cool ? "Cool-down" : lastRun ? "Final run" : "Round " + s.rounds.length);
   const word = s.paused ? "PAUSED" : run ? "RUN" : cool ? "COOL DOWN" : "WALK";
   $("cue").classList.toggle("long", word === "COOL DOWN");
   if ($("cue").textContent !== word) $("cue").textContent = word;
@@ -526,6 +532,7 @@ function render(){
   $("arc").style.opacity = share ? 1 : 0;
 }
 function begin(practice){
+  restoreTotal();
   unlockAudio();
   const c = readSettings();
   if (problem(c)) return refreshSetup();
@@ -546,7 +553,7 @@ let armed = null;
 function disarm(){ clearTimeout(armed); armed = null; $("end").textContent = "End"; $("end").classList.remove("armed"); }
 $("end").onclick = () => {
   if (armed) return finish(s.phase === "cool");
-  $("end").textContent = "Tap again to end"; $("end").classList.add("armed");
+  $("end").textContent = "Tap again"; $("end").classList.add("armed");
   armed = setTimeout(disarm, 3000);
 };
 
@@ -590,7 +597,7 @@ function showSummary(x){
   shown = x;
   const c = x.settings;
   $("sumTitle").textContent = x.done ? "Session complete" : "Session ended early";
-  $("sumSub").textContent = (x.practice ? "Practice data, not saved. " : "") + new Date(x.date).toLocaleString() + ". " + (c.cool ? mmss(x.seconds) + " total (" + c.total + " min intervals, then cool-down). Run to " : mmss(x.seconds) + " of " + c.total + " minutes. Run to ") + c.upper + ", walk to " + c.lower + "." + (x.done && !c.cool ? " Walk a few minutes to cool down." : "");
+  $("sumSub").textContent = (x.practice ? "Demo data, not saved. " : "") + new Date(x.date).toLocaleString() + ". " + (c.cool ? mmss(x.seconds) + " total (" + c.total + " min intervals, then cool-down). Run to " : mmss(x.seconds) + " of " + c.total + " minutes. Run to ") + c.upper + ", walk to " + c.lower + "." + (x.done && !c.cool ? " Walk a few minutes to cool down." : "");
   $("sumTable").innerHTML = rows(x).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join("");
   $("roundTable").innerHTML = x.detail.length
     ? "<tr><th>#</th><th>Run</th><th>Peak</th><th>Recovery</th><th>60 s drop</th></tr>" + x.detail.map((r, i) =>
@@ -621,7 +628,7 @@ function finish(done){
   showSummary(x);
 }
 function asText(x){
-  return [(x.practice ? "PRACTICE " : "") + "AdaptiveHR session " + new Date(x.date).toLocaleString(),
+  return [(x.practice ? "DEMO " : "") + "AdaptiveHR session " + new Date(x.date).toLocaleString(),
     `Limits ${x.settings.lower}-${x.settings.upper} bpm; ${mmss(x.seconds)} ${x.settings.cool ? "total, intervals " + x.settings.total + " min + cool-down " + x.settings.cool : "of " + x.settings.total} min; speeds run ${x.settings.runSpeed ?? "--"} / walk ${x.settings.walkSpeed ?? "--"} mph`,
     ...rows(x).map(([k, v]) => k + ": " + v),
     "Round, run sec, ended by, peak, recovery sec, 60s drop",
