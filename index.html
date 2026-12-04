@@ -46,6 +46,7 @@ label.up input{border-color:var(--run);box-shadow:0 0 14px rgba(247,162,27,.28)}
 .seg button{font:800 24px var(--num)}
 .seg button[aria-pressed=true]{background:var(--hot);color:var(--ink);border-color:#ffb43c;box-shadow:0 0 16px rgba(247,138,20,.45)}
 .seg input[type=number]{margin:0;height:100%;font-size:24px;text-align:center}
+.seg input[type=number].custom:not(:focus){background:var(--hot);color:var(--ink);border-color:#ffb43c;box-shadow:0 0 16px rgba(247,138,20,.45);font-weight:800}
 .check{display:flex;gap:10px;align-items:center;margin-top:14px;min-height:32px}
 .check input{width:24px;height:24px;accent-color:var(--run)}
 summary{cursor:pointer;font-size:20px;font-weight:800;padding:4px 0}
@@ -73,6 +74,9 @@ summary::marker{color:var(--run)}
 .read{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}
 .read .ic{width:11cqmin;height:11cqmin;background:var(--acc)}
 #hr{font:800 clamp(60px,34cqmin,150px)/1 var(--num);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:no-preference){.read .ic{animation:beat 1.6s ease-in-out infinite}}
+@keyframes beat{0%,42%,100%{transform:scale(1)}10%{transform:scale(1.28)}20%{transform:scale(1.04)}30%{transform:scale(1.18)}}
+#live.still .read .ic,#live.lost .read .ic{animation:none}
 .read small{font:700 clamp(15px,8cqmin,26px) var(--num)}
 #next{font-size:22px;font-weight:700}
 .rail{position:relative;height:14px;margin:34px 10px 8px;border-radius:7px;background:linear-gradient(90deg,#45b649,#f4d522 50%,#f7a21b 75%,#e8601c)}
@@ -81,12 +85,12 @@ summary::marker{color:var(--run)}
 #dot{position:absolute;top:-7px;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:#fff;box-shadow:0 0 0 3px rgba(9,28,42,.55),0 0 12px #fff;z-index:1;transition:left .6s linear}
 #phaseT{font:800 clamp(24px,min(8vw,4.6vh),34px) var(--num);font-variant-numeric:tabular-nums}
 #hint{min-height:44px;font-size:15px;font-weight:600;color:var(--soft);display:flex;align-items:center;justify-content:center}
-.controls{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
 .controls button{display:flex;align-items:center;justify-content:center;gap:10px;white-space:nowrap;padding:16px 8px;font-size:21px;border-radius:20px}
 .controls #pause{border-color:var(--soft)}
 .controls #end{background:var(--hot);border-color:#ffb43c;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.35)}
 .controls #end.armed{border-color:var(--paper)}
-.controls #end.armed::before{display:none}
+@media (max-width:360px){.controls button{font-size:18px;gap:6px;padding-left:4px;padding-right:4px}}
 @media (orientation:landscape) and (max-height:520px){
  #live.on{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto minmax(0,1fr) auto auto auto auto;grid-template-areas:"top top" "word gauge" "next gauge" "time gauge" "rail rail" "hint hint" "btn btn";column-gap:16px;padding-top:4px;padding-bottom:8px}
  .top{grid-area:top;font-size:24px} .word{grid-area:word} .word .ic{display:none!important} .gauge{grid-area:gauge} #next{grid-area:next;font-size:17px;align-self:end} #phaseT{grid-area:time;font-size:21px}
@@ -279,6 +283,7 @@ function refreshSetup(){
   const c = readSettings();
   store.set("hri.settings", Object.fromEntries(Object.entries(c).map(([k,v]) => [k, v ?? ""])));
   document.querySelectorAll("[data-min]").forEach(b => b.setAttribute("aria-pressed", Number(b.dataset.min) === c.total));
+  $("total").classList.toggle("custom", c.total >= 5 && c.total <= 90 && c.total !== 30 && c.total !== 40);
   const p = problem(c), ok = fresh();
   $("practice").disabled = !!p;
   $("start").disabled = !!p || !ok;
@@ -501,7 +506,7 @@ const mmss = x => { x = Math.max(0, Math.round(x)); return Math.floor(x / 60) + 
 function show(id){ document.querySelectorAll(".screen").forEach(e => e.classList.toggle("on", e.id === id)); window.scrollTo(0, 0); }
 function render(){
   const c = s.c, ok = fresh(), run = s.phase === "run";
-  $("live").className = "screen on" + (!ok ? " lost" : run ? " run" : "");
+  $("live").className = "screen on" + (!ok ? " lost" : run ? " run" : "") + (s.paused ? " still" : "");
   const cool = s.phase === "cool", lastRun = run && timeUp();
   $("left").textContent = mmss(cool ? c.cool * 60 - s.coolT : c.total * 60 - s.t);
   $("roundLabel").textContent = (s.practice ? "Demo. " : "") + (s.phase === "warm" ? "Warm-up" : cool ? "Cool-down" : lastRun ? "Final run" : "Round " + s.rounds.length);
