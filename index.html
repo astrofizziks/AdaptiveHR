@@ -77,6 +77,8 @@ input:focus::placeholder{color:transparent}
 [hidden]{display:none!important}
 .quiet{display:block;width:100%;margin-top:10px;background:transparent}
 .msg{min-height:24px;margin-top:10px;color:var(--run);font-size:15px;text-align:center}
+/* v2.5.5 rev 3: problems are bold and coral red (the Zone 5 red); plain prompts stay orange */
+.msg.err{color:var(--alert);font-weight:800}
 .note{color:var(--soft);font-size:15px;margin-top:8px}
 
 /* session: the glow at the top takes the colour of what to do now */
@@ -425,7 +427,7 @@ function refreshSetup(){
   const p = problem(c), ok = fresh();
   $("practice").disabled = !!p;
   $("start").disabled = !!p || !ok;
-  $("setupMsg").textContent = p || (ok ? "" : "Connect the strap to start.");
+  $("setupMsg").textContent = p || (ok ? "" : "Connect the strap to start."); $("setupMsg").classList.toggle("err", !!p);
   $("showLast").hidden = !store.get("hri.history", []).length;
 }
 $("setup").addEventListener("input", refreshSetup);
@@ -496,7 +498,7 @@ async function reconnect(){
 $("connect").onclick = async () => {
   unlockAudio();
   if (device) return releaseStrap();
-  if (!navigator.bluetooth){ $("setupMsg").textContent = "This browser has no Bluetooth. Open this page in Bluefy."; return; }
+  if (!navigator.bluetooth){ $("setupMsg").textContent = "This browser has no Bluetooth. Open this page in Bluefy."; $("setupMsg").classList.add("err"); return; }
   try {
     setStrap("Choose Your Polar H10");
     device = await navigator.bluetooth.requestDevice({filters:[{services:["heart_rate"]}]});
@@ -506,7 +508,7 @@ $("connect").onclick = async () => {
     setStrap("Connected, Waiting for a Reading");
   } catch (err) {
     await releaseStrap();
-    $("setupMsg").textContent = "Could not connect. Wet the strap, close other heart rate apps, and try again.";
+    $("setupMsg").textContent = "Could not connect. Wet the strap, close other heart rate apps, and try again."; $("setupMsg").classList.add("err");
   }
 };
 
