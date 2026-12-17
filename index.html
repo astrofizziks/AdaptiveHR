@@ -526,7 +526,7 @@ function refreshSetup(save = true){
   const p = problem(c), ok = fresh();
   $("practice").disabled = !!p;
   $("start").disabled = !!p || !ok;
-  const sn = shortNote; shortNote = "";   // the not-saved notice shows once
+  const sn = Date.now() < shortUntil ? shortNote : "";
   $("setupMsg").textContent = p || connectErr || sn || (ok ? "" : "Connect the strap to start");
   $("setupMsg").classList.toggle("err", !!(p || connectErr));
   $("showLast").hidden = !histCount;
@@ -675,7 +675,21 @@ function unlockAudio(){
   player = new Audio(); player.preload = "auto"; player.setAttribute("playsinline", "");
   player.addEventListener("ended", () => { if (queued){ const q = queued; queued = null; playClip(q); } });
 }
-function playClip(src){ player.src = src; playStart = Date.now(); const p = player.play(); if (p) p.catch(() => {}); }
+/* If the phone refuses to play a cue (an audio interruption from Music, the earbuds or a call), try again shortly, then reload the
+   player and try once more, so a cue is not lost silently. A newer cue cancels the retries of an older one. */
+let playTok = 0;
+function playClip(src){
+  player.src = src; playStart = Date.now();
+  const tok = ++playTok;
+  const go = n => {
+    const p = player.play();
+    if (p) p.catch(() => {
+      if (tok !== playTok || n >= 2) return;
+      setTimeout(() => { if (tok !== playTok) return; if (n === 1){ try { player.load(); } catch {} } go(n + 1); }, n === 0 ? 300 : 1000);
+    });
+  };
+  go(0);
+}
 function audioMode(c){
   try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {}
 }
@@ -900,7 +914,7 @@ function paintRail(c){
   $("rail").style.background = "linear-gradient(90deg," + stops.join(",") + ")";
 }
 function begin(practice){
-  syncTotal();
+  shortUntil = 0; syncTotal();
   unlockAudio(); clearTimeout(testTimer);   // a cue test still running must not play into the session
   const c = readSettings();
   if (problem(c)) return refreshSetup();
@@ -985,7 +999,7 @@ const rows = x => [
 /* Copy Results keeps the extra line */
 const copyRows = x => { const r = rows(x); r.splice(4, 0, ["Runs Stopped by the Time Limit", x.capped]); return r; };
 const WHY = {upper:"reached limit", time:"time limit", signal:"signal lost", skip:"skipped to Cool-Down", null:"unfinished"};
-let shown = null;
+let shown = null, unsaved = null;   // unsaved: a finished session the phone had no room to store
 function showSummary(x){
   shown = x;
   const c = x.settings;
@@ -1000,7 +1014,7 @@ function showSummary(x){
   $("sumTitle").classList.toggle("done", x.done);
   drawChart(x); drawZones(x); drawHrChart(x); drawRecovery(x);
   $("roundDetails").open = false;
-  $("copyBox").hidden = true; $("sumMsg").textContent = "";
+  $("copyBox").hidden = true; $("sumMsg").textContent = x === unsaved ? "Could not save this session on the phone \u00b7 Tap Copy Data and paste it into Notes" : "";
   show("summary");
 }
 /* time in each heart rate zone (sessions stored before v2.5 have none, so the block stays hidden) */
@@ -1131,19 +1145,19 @@ function saveHistory(x, replace){
   if (replace && base.length && base[base.length - 1].date === x.date) base.pop();
   const h = [...base, x].slice(-60);
   for (;;){
-    try { localStorage.setItem("hri.history", JSON.stringify(h)); histCount = h.length; return; }
+    try { localStorage.setItem("hri.history", JSON.stringify(h)); histCount = h.length; return true; }
     catch {
       const i = h.findIndex((r, k) => k < h.length - 1 && (r.hrs || r.rr));
-      if (i < 0) return;
+      if (i < 0) return false;
       delete h[i].hrs; delete h[i].rr; delete h[i].phases;
     }
   }
 }
-let shortNote = "";
+let shortNote = "", shortUntil = 0;   // the not-saved notice stays up for 8 seconds
 function dropShort(){
   s = null; $("pause").textContent = "Pause"; disarmSkip();
   try { wake && wake.release(); } catch {}
-  shortNote = "Session under " + MIN_SAVE_SEC + " seconds \u00b7 Not saved";
+  shortNote = "Session under " + MIN_SAVE_SEC + " seconds \u00b7 Not saved"; shortUntil = Date.now() + 8000;
   show("setup"); refreshSetup(false);
 }
 function finish(done){
@@ -1151,7 +1165,7 @@ function finish(done){
   const x = results(done);
   if (!x.practice && x.seconds < MIN_SAVE_SEC) return dropShort();
   if (done) cue("done", s.c);
-  if (!x.practice) saveHistory(x);
+  if (!x.practice && !saveHistory(x)) unsaved = x;
   if (x.practice){ hr = null; lastBeat = 0; $("setHr").textContent = "--"; }
   s = null; $("pause").textContent = "Pause"; disarmSkip();
   const recovering = !x.practice && startRecovery(x);   // the 2-minute After the Session reading
