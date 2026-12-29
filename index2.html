@@ -73,9 +73,9 @@ input:focus::placeholder{color:transparent}
 #cue{display:flex;align-items:center;justify-content:center;height:calc(clamp(48px,min(19vw,10vh),100px)*1.02)}
 .controls #skip{grid-column:1/-1;border-color:#b99aff}
 .controls #skip.armed{border-color:var(--paper)}
-/* Connect is filled cyan on the left until a strap is chosen; Disconnect is a quiet outline. The heart rate sits on the right. */
+/* Connect is filled cyan on the left until a strap is chosen; Disconnect is a coral outline. The heart rate sits on the right. */
 #connect{order:-1;min-height:56px;padding:12px 26px;font-size:20px;font-weight:800;background:var(--walk);border-color:#7fe9f7;color:var(--ink);box-shadow:0 0 18px rgba(8,200,229,.45)}
-#connect.off{padding:12px 16px;font-size:17px;font-weight:700;background:rgba(21,61,83,.6);border-color:var(--line);color:var(--paper);box-shadow:none}
+#connect.off{padding:12px 16px;font-size:17px;font-weight:700;background:rgba(21,61,83,.6);border-color:var(--alert);color:var(--alert);box-shadow:none}
 .box .strap::before{margin-left:auto} .box .strap div{flex:none}
 .seg input[type=number]{padding-left:4px;padding-right:4px}
 .tnote{margin:2px 0 10px;font-size:14px;line-height:1.45} .tnote b{color:var(--paper)}
@@ -367,7 +367,7 @@ html.locked90 #live,html.locked270 #live{height:var(--ph)}
   <ul>
     <li><b>Strap:</b> your live heart rate. A green check means connected; a dashed ring means connecting. The strap stays connected after a session; tap Disconnect when you want your iPhone or Apple Watch to use it.</li>
     <li><b>Walk Until and Run Until:</b> your two heart rate targets. Set them with your physician; the app does not suggest them.</li>
-    <li><b>Total Minutes:</b> the whole session, 30, 40 or your own number (up to 90). The Warm-Up and Cool-Down are part of it, so 30 minutes with a 3-minute Warm-Up and a 3-minute Cool-Down leaves 24 to run and walk. The line under the buttons shows the split. A run in progress is finished before the Cool-Down, which can add a little time.</li>
+    <li><b>Total Minutes:</b> the whole session, 30, 40 or your own number (up to 90). The Warm-Up and Cool-Down are part of it, so 30 minutes with a 3-minute Warm-Up and a 3-minute Cool-Down leaves 24 to run and walk. The line under the buttons shows the split. The Cool-Down always follows a run: if time runs out while you are walking, you recover first, take one final run and then cool down, which can add a few minutes. If your heart rate has not come down after about 3 extra minutes, the Cool-Down starts without another run.</li>
     <li><b>Timing and Sound:</b> Warm-Up and Cool-Down lengths. Shortest Walk is the least time you walk before the next run. Longest Run ends a run at that time even if you have not reached Run Until. Tones and Spoken Cues switch the sounds on or off; Play the Cues tests them.</li>
     <li><b>Heart Rate Zones:</b> where each zone starts. Defaults match Apple Fitness. Zones describe the session only; they never decide when a run ends.</li>
     <li><b>Demo (10x Speed):</b> a short simulated session for trying the screens. Nothing is saved.</li>
@@ -468,7 +468,8 @@ const store = {
 };
 const HOLD = 3;          // seconds a threshold must hold before switching
 const STALE_MS = 5000;   // no reading for this long = signal lost
-const NO_NEW_RUN = 60;   // no new run in the final seconds
+const FINAL_SEC = 60;    // a run that starts with less run and walk time left than this is the final run
+const EXTRA_SEC = 180;   // longest extra walk, once time is up, to recover for the final run
 const FIELDS = ["upper","lower","warm","minWalk","maxRun","cool","z2","z3","z4","z5"];   // Total Minutes is kept in totalVal
 const DEMO_SPEED = 10, DEMO_TIMING = {total:12, warm:1, cool:1};
 const MIN_SAVE_SEC = 10;   // a real session shorter than this is an accidental start and is not saved
@@ -777,12 +778,13 @@ idleAwake();
 function newSession(c, practice){
   return {c, practice, t:0, phase:"warm", pt:0, wt:0, above:0, below:0, paused:false, lost:false, rounds:[], round:null,
           sum:0, n:0, peak:0, low:0, overSec:0, coolT:0, runHrSum:0, runSec:0, walkSec:0, started:new Date(),
-          skipped:false, hrs:[], phs:"", lastSec:0, rr:[], zoneSec:[0,0,0,0,0], gapSec:0, mute:false, grace:0, pauses:[]};
+          skipped:false, hrs:[], phs:"", lastSec:0, rr:[], zoneSec:[0,0,0,0,0], gapSec:0, mute:false, grace:0, pauses:[], final:false};
 }
 /* every cue in a session goes through here; cues are held back while a frozen stretch of time is replayed */
 const say = kind => { if (!s.mute) cue(kind, s.c); };
 function toRun(){
   s.phase = "run"; s.pt = 0; s.above = 0; s.below = 0;
+  s.final = s.c.work * 60 - worked() < FINAL_SEC;
   s.round = {runSec:0, reason:null, peak:hr, hrSum:0, n:0, recoverSec:null, ref:hr, drop60:null, walkSec:0};
   s.rounds.push(s.round);
   say("run");
@@ -792,12 +794,15 @@ function toWalk(reason){
   s.phase = "walk"; s.pt = 0; s.above = 0; s.below = 0;
   /* the walk that follows the final run leads straight into the cool-down, so it announces the cool-down */
   /* a signal loss in the final run leads into the Cool-Down, so it announces the Cool-Down, not a walk */
-  say(reason === "signal" ? (timeUp() ? "alert+cool" : "alert+walk") : timeUp() ? "cool" : "walk");
+  say(reason === "signal" ? (lastRun() ? "alert+cool" : "alert+walk") : lastRun() ? "cool" : "walk");
 }
-/* Total Minutes is the whole session: Warm-Up, then the run and walk time (c.work), then Cool-Down. A run in progress is
-   finished before the Cool-Down. s.t is the session so far, s.wt the Warm-Up part of it, worked() the run and walk part. */
+/* Total Minutes is the whole session: Warm-Up, then the run and walk time (c.work), then Cool-Down. The Cool-Down follows a
+   run: a run in progress is finished first, and if time runs out during a walk, the walk goes on until recovery and Shortest
+   Walk allow one final run. s.t is the session so far, s.wt the Warm-Up part of it, worked() the run and walk part. */
 const worked = () => s.t - s.wt;
 const timeUp = () => s.phase !== "warm" && worked() >= s.c.work * 60 - .001;
+/* is the run now in progress (or just ended) the one that leads into the Cool-Down? */
+const lastRun = () => s.final || timeUp();
 const over = () => s.phase === "cool" && s.coolT >= s.c.cool * 60 - .001;
 /* pt is not reset here, so recovery after the last run keeps counting from the moment the walk began */
 function toCool(announce){
@@ -825,7 +830,7 @@ function step(dt, ok, gap = false){
     s.above = hr >= c.upper ? s.above + dt : 0;
     s.below = hr <= c.lower ? s.below + dt : 0;
   }
-  const r = s.round, canRun = ok && s.phase !== "cool" && total - worked() >= NO_NEW_RUN && s.below >= HOLD;
+  const r = s.round, canRun = ok && s.phase !== "cool" && s.below >= HOLD;
   if (s.phase === "run"){
     s.runSec += dt; r.runSec = s.pt;
     if (ok){ r.peak = Math.max(r.peak, hr); r.ref = r.peak; r.hrSum += hr * dt; r.n += dt; s.runHrSum += hr * dt; }
@@ -850,7 +855,9 @@ function step(dt, ok, gap = false){
     } else if ((!r || s.pt >= c.minWalk) && canRun) toRun();   // Shortest Walk applies between runs, not before the first one
   }
   /* a run that just ended has already played its own cue */
-  if (timeUp() && s.phase !== "run" && s.phase !== "cool") toCool(before !== "run" && (ok || gap));
+  if (s.phase === "walk" && before === "run" && lastRun()) toCool(false);
+  /* time is up during a walk: wait for the final run, unless the signal is lost or recovery takes too long */
+  else if (s.phase === "walk" && timeUp() && (s.lost || (worked() - total >= EXTRA_SEC && s.pt >= c.minWalk))) toCool(true);
 }
 function simulate(dt){
   const target = s.phase === "run" ? s.c.upper + 18 : s.c.lower - 14;
@@ -893,12 +900,12 @@ const mmss = x => { x = Math.max(0, Math.round(x)); return Math.floor(x / 60) + 
 function show(id){ document.querySelectorAll(".screen").forEach(e => e.classList.toggle("on", e.id === id)); window.scrollTo(0, 0); document.body.scrollTop = 0; }
 function render(){
   const c = s.c, ok = fresh(), run = s.phase === "run", warm = s.phase === "warm";
-  const cool = s.phase === "cool", lastRun = run && timeUp();
+  const cool = s.phase === "cool", finalRun = run && lastRun();
   $("live").className = "screen on" + (!ok ? " lost" : run ? " run" : cool ? " cool" : warm ? " warm" : "") + (s.paused ? " still" : "");
   /* time left in the whole session; during a final run that goes past the run and walk time it holds at the Cool-Down still to come */
   const left = warm ? c.work * 60 : Math.max(0, c.work * 60 - worked());   // run and walk time left
   $("left").textContent = mmss(cool ? c.cool * 60 - s.coolT : (warm ? c.warm * 60 - s.wt : 0) + left + c.cool * 60);
-  $("roundLabel").textContent = (s.practice ? "Demo \u00b7 " : "") + (warm ? "Warm-Up" : cool ? "Cool-Down" : lastRun ? "Final Run" : "Round " + Math.max(1, s.rounds.length));
+  $("roundLabel").textContent = (s.practice ? "Demo \u00b7 " : "") + (warm ? "Warm-Up" : cool ? "Cool-Down" : finalRun ? "Final Run" : "Round " + Math.max(1, s.rounds.length));
   const word = s.paused ? "PAUSED" : run ? "RUN" : cool ? "COOL-DOWN" : warm ? "WARM-UP" : "WALK";
   $("cue").classList.toggle("long", word === "COOL-DOWN" || word === "WARM-UP");
   if ($("cue").textContent !== word) $("cue").textContent = word;
@@ -912,11 +919,11 @@ function render(){
   if (s.paused) hint = "Slow or stop the treadmill · Resume when ready";
   else if (!ok) hint = "Keep walking · Check the strap";
   else if (cool) hint = "Slow the treadmill to an easy pace";
-  else if (lastRun) hint = "Last run · Cool-Down follows";
+  else if (finalRun) hint = "Last run · Cool-Down follows";
   else if (warm) hint = "First run follows the Warm-Up";
-  else if (!run && left < NO_NEW_RUN) hint = "Last minute · Keep walking";
-  else if (!run && !s.round) hint = "First run starts at " + c.lower + " bpm";
-  else if (!run && hr <= c.lower && s.pt < c.minWalk) hint = "Recovered · Run in " + mmss(c.minWalk - s.pt);
+  else if (!run && !s.round && left >= FINAL_SEC) hint = "First run starts at " + c.lower + " bpm";
+  else if (!run && hr <= c.lower && s.pt < c.minWalk) hint = (left < FINAL_SEC ? "Recovered · Final Run in " : "Recovered · Run in ") + mmss(c.minWalk - s.pt);
+  else if (!run && left < FINAL_SEC) hint = "Final run next · Cool-Down follows";
   else if (!run && s.pt >= 180) hint = "Recovery is slow today · Keep walking";
   $("hint").textContent = wakeFailed && s.t < 20 ? "Screen may sleep · Set Auto-Lock to Never" : hint;
   const pos = v => railPos(v, c), lo = c.lower - 20;
